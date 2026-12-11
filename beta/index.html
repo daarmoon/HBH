@@ -1,0 +1,2108 @@
+<!DOCTYPE html>
+<html lang="ko" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PGM 아카이브">
+  <title>[베타] PGM 방송리뷰 아카이브</title>
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%232563eb'/%3E%3Ctext x='60' y='54' font-family='sans-serif' font-size='28' font-weight='900' fill='white' text-anchor='middle'%3EPGM%3C/text%3E%3Ctext x='60' y='86' font-family='sans-serif' font-size='20' font-weight='700' fill='%23bfdbfe' text-anchor='middle'%3EHBH%3C/text%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' fill='%232563eb'/%3E%3Ctext x='60' y='54' font-family='sans-serif' font-size='28' font-weight='900' fill='white' text-anchor='middle'%3EPGM%3C/text%3E%3Ctext x='60' y='86' font-family='sans-serif' font-size='20' font-weight='700' fill='%23bfdbfe' text-anchor='middle'%3EHBH%3C/text%3E%3C/svg%3E">
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', '"Apple SD Gothic Neo"', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+  </style>
+</head>
+
+<body class="min-h-full bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans transition-colors duration-150">
+
+  <!-- 1. 초기 로딩 & 접속코드 게이트 -->
+  <div id="entryGate" class="min-h-screen flex items-center justify-center p-5">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200/70 dark:border-slate-800 p-8 text-center">
+      <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-black text-lg shadow-lg shadow-blue-600/25">
+        PGM
+      </div>
+      <h1 class="text-xl font-extrabold tracking-tight mb-2">PGM 방송리뷰 아카이브</h1>
+
+      <div id="loadingBox" class="py-4 text-sm font-semibold text-blue-600 dark:text-blue-400">
+        아카이브 데이터를 불러오는 중입니다...
+      </div>
+
+      <div id="errorBox" class="hidden mt-2 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium leading-relaxed"></div>
+
+      <div id="retryWrap" class="hidden mt-4">
+        <button type="button" onclick="bootstrapArchive()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+          다시 시도
+        </button>
+      </div>
+
+      <form id="passcodeForm" onsubmit="submitPasscode(event)" class="hidden mt-4 space-y-2.5">
+        <input type="password" id="passcodeInput" placeholder="팀 접속 코드를 입력해 주세요"
+          class="w-full h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-center outline-none focus:border-blue-500">
+        <button type="submit" class="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold">
+          아카이브 열기
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. 메인 워크스페이스 -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
+
+    <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-xs">PGM</div>
+            <div>
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none">PGM 방송리뷰 아카이브</h1>
+              <p id="syncMetaText" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">동기화 정보 확인 중...</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <button type="button" onclick="openHbhModal()"
+              class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-sm shadow-blue-600/20 transition">
+              📥 AI용 HBH 스튜디오
+            </button>
+            <button type="button" id="syncBtn" onclick="triggerManualSync()"
+              class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+              ↻ 갱신
+            </button>
+            <button type="button" onclick="toggleTheme()" title="다크모드 전환"
+              class="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center text-sm">
+              <span id="themeIcon">🌙</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row gap-2.5 md:items-center">
+          <div class="relative flex-1">
+            <input type="search" id="qInput" autocomplete="off"
+              placeholder="상품명 검색 시 추이차트 표시 (예: 팔레오 당근주스, 팔레오 05:20)"
+              class="w-full h-11 pl-4 pr-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 focus:border-blue-500 outline-none text-[15px] transition">
+            <button type="button" id="clearBtn" onclick="clearSearch()"
+              class="hidden absolute right-2.5 top-2.5 w-6 h-6 rounded-full bg-slate-300 dark:bg-slate-600 text-white text-xs items-center justify-center">✕</button>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            <button type="button" data-ch="ALL" onclick="setChannel('ALL')" class="ch-chip px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0">전체</button>
+            <button type="button" data-ch="TV" onclick="setChannel('TV')" class="ch-chip px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0">TV 라이브</button>
+            <button type="button" data-ch="TC" onclick="setChannel('TC')" class="ch-chip px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0">TC 샵플러스</button>
+            <button type="button" id="fullTextChip" onclick="toggleFullText()" class="px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0">본문포함</button>
+            <button type="button" id="chartToggleChip" onclick="toggleChartVisibility()" class="hidden px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0">📈 추이차트 ON</button>
+            <button type="button" id="detailChip" onclick="toggleDetailDrawer()" class="px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0">상세필터 ▾</button>
+          </div>
+        </div>
+
+        <div id="detailDrawer" class="hidden mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-6 gap-2">
+          <input type="date" id="filterDateFrom" title="시작일" class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
+          <input type="date" id="filterDateTo" title="종료일" class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
+          <input type="text" id="pdInput" placeholder="담당 PD 이름 (추이 표시)" class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
+          <input type="text" id="shInput" placeholder="쇼호스트 이름 (추이 표시)" class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
+          <select id="sortSelect" onchange="applyFilters()" class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">
+            <option value="latest">최신 방송순</option>
+            <option value="rateDesc">달성률 높은순</option>
+            <option value="rateAsc">달성률 낮은순</option>
+          </select>
+          <button type="button" onclick="resetAllFilters()" class="h-9 px-3 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300">
+            필터 초기화
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-4">
+
+      <!-- KPI 요약 배너 (4열) -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/60 dark:border-slate-800 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">검색된 방송</div>
+          <div id="kpiCount" class="text-lg sm:text-xl font-extrabold mt-0.5">0건</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/60 dark:border-slate-800 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">평균 달성률</div>
+          <div id="kpiAvg" class="text-lg sm:text-xl font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">-</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/60 dark:border-slate-800 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">최고 달성률</div>
+          <div id="kpiMax" class="text-lg sm:text-xl font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">-</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/60 dark:border-slate-800 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">100%↑ 달성 비중</div>
+          <div id="kpiHitRatio" class="text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">-</div>
+        </div>
+      </section>
+
+      <!-- 담당자 필터 전용 재미요소 리포트 배너 -->
+      <section id="staffFunBanner" class="hidden mb-4 rounded-2xl p-4 bg-gradient-to-r from-indigo-50 via-blue-50 to-sky-50 dark:from-indigo-950/50 dark:via-slate-900 dark:to-slate-900 border border-indigo-200/70 dark:border-indigo-800/60 shadow-sm"></section>
+
+      <!-- 차트 OFF 상태에서 편성시간 필터가 적용되어 있을 때의 안내 배너 (hidden과 flex 분리) -->
+      <div id="activeSlotBanner" class="hidden mb-4 px-4 py-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="activeSlotBannerText" class="font-bold text-blue-700 dark:text-blue-300"></span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="selectTimeSlot('ALL')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-blue-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200">
+              전체 시간 보기
+            </button>
+            <button type="button" onclick="toggleChartVisibility()" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">
+              차트 펼치기 📈
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 상품 검색 / 담당자 필터 전용 추이 차트 -->
+      <section id="trendChartCard" class="hidden mb-4 bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/60 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-xs sm:text-sm font-extrabold flex flex-wrap items-center gap-1.5">
+            <span id="trendChartTitle">📈 상품 주문달성률 추이</span>
+            <span id="chartSubInfo" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400"></span>
+          </h2>
+
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="chartLimitBtn" onclick="toggleChartRangeLimit()"
+              class="hidden px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+              전체 회차 보기
+            </button>
+            <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200/70 dark:border-slate-700">
+              <button type="button" id="slotModeExactBtn" onclick="setSlotGroupMode('exact')" class="px-2 py-0.5 rounded-md text-[11px] font-bold transition">편성시각별</button>
+              <button type="button" id="slotModeHourBtn" onclick="setSlotGroupMode('hour')" class="px-2 py-0.5 rounded-md text-[11px] font-bold transition">시간대별</button>
+            </div>
+            <button type="button" onclick="toggleChartVisibility()"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              차트 접기 ▲
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">⏰ 편성시간 선택 (특정 시간대 방송만 골라 추이·리뷰 비교)</span>
+            <span class="hidden sm:inline text-[11px] text-slate-400">차트 점 클릭 시 해당 리뷰로 이동</span>
+          </div>
+          <div id="timeSlotChipsBar" class="flex sm:flex-wrap gap-1.5 overflow-x-auto sm:max-h-24 sm:overflow-y-auto thin-scroll py-0.5"></div>
+        </div>
+
+        <div id="trendCanvasWrap" class="h-48 sm:h-56 w-full">
+          <canvas id="trendCanvas"></canvas>
+        </div>
+        <div id="trendEmptyNotice" class="hidden py-8 text-center text-xs font-semibold text-slate-400">
+          선택한 조건에 달성률이 기입된 방송 기록이 아직 없습니다.
+        </div>
+      </section>
+
+      <div class="flex lg:hidden justify-between items-center text-xs text-slate-500 dark:text-slate-400 mb-2 px-1">
+        <span>항목을 탭하면 상세 리뷰가 열립니다.</span>
+        <button type="button" id="mobileExpandBtn" onclick="toggleMobileExpandAll()" class="text-blue-600 dark:text-blue-400 font-bold">전체 펼치기</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-5 space-y-2.5">
+          <div id="listContainer" class="space-y-2.5"></div>
+          <button type="button" id="loadMoreBtn" onclick="loadMoreItems()"
+            class="hidden w-full py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50">
+            더 보기
+          </button>
+        </div>
+
+        <aside class="hidden lg:block lg:col-span-7 sticky top-36">
+          <div id="desktopInspector"
+            class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-6 max-h-[calc(100vh-10rem)] overflow-y-auto thin-scroll">
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- 3. AI 분석용 HBH 스튜디오 모달 -->
+  <div id="hbhModal" onclick="if(event.target.id==='hbhModal')closeHbhModal()"
+    class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm items-end sm:items-center justify-center sm:p-4">
+    <div class="w-full max-w-3xl max-h-[92vh] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+
+      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold">📥 AI 분석용 HBH 스튜디오</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">시간대별 효율 히트맵 확인 및 분석 목적별 프롬프트 자동 생성</p>
+        </div>
+        <button type="button" onclick="closeHbhModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto thin-scroll space-y-4">
+        <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+          🔒 <b>사내 정보보안 준수:</b> 추출된 달성률·프로모션·심의 데이터는 <b>사내 승인 기업용 AI 환경</b>에서만 활용해 주세요. (개인용 무료 외부 AI 업로드 금지)
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-7">
+            <div class="flex items-center justify-between mb-1.5">
+              <label id="expDateLabel" class="text-xs font-bold text-slate-700 dark:text-slate-300">대상 방송일</label>
+              <button type="button" id="rangeModeBtn" onclick="toggleExportRangeMode()" class="text-xs font-bold text-blue-600 dark:text-blue-400">기간(여러 날) 선택</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="date" id="expDateFrom" onchange="onExportDateChange()" class="flex-1 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+              <span id="expRangeTilde" class="hidden text-slate-400 font-bold">~</span>
+              <input type="date" id="expDateTo" onchange="onExportDateChange()" class="hidden flex-1 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+            </div>
+          </div>
+
+          <div class="sm:col-span-5">
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">대상 채널</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-ech="ALL" onclick="setExportChannel('ALL')" class="ech-btn h-10 rounded-xl text-xs font-bold border">전체</button>
+              <button type="button" data-ech="TV" onclick="setExportChannel('TV')" class="ech-btn h-10 rounded-xl text-xs font-bold border">TV</button>
+              <button type="button" data-ech="TC" onclick="setExportChannel('TC')" class="ech-btn h-10 rounded-xl text-xs font-bold border">TC</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="quickDatesBar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-3.5 border border-slate-200/70 dark:border-slate-800">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span class="text-xs font-extrabold">🌡️ 시간대별 편성 타임라인 히트맵</span>
+            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+              <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></i>100%↑</span>
+              <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></i>80~99%</span>
+              <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></i>80% 미만</span>
+              <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-slate-300 dark:bg-slate-600 inline-block"></i>미기입</span>
+            </div>
+          </div>
+          <div id="heatmapGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5"></div>
+          <div id="heatmapCaption" class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">타일을 누르면 상품명과 실적을 확인할 수 있습니다.</div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">🤖 AI 분석 프롬프트 프리셋</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <button type="button" data-preset="briefing" onclick="setPromptPreset('briefing')" class="preset-btn py-2 px-2.5 rounded-xl text-xs font-bold border">📊 일간 종합 브리핑</button>
+            <button type="button" data-preset="strategy" onclick="setPromptPreset('strategy')" class="preset-btn py-2 px-2.5 rounded-xl text-xs font-bold border">🔁 재편성·조건 비교</button>
+            <button type="button" data-preset="creative" onclick="setPromptPreset('creative')" class="preset-btn py-2 px-2.5 rounded-xl text-xs font-bold border">🎯 소구점·연출·심의</button>
+            <button type="button" data-preset="raw" onclick="setPromptPreset('raw')" class="preset-btn py-2 px-2.5 rounded-xl text-xs font-bold border">📄 데이터만 (프롬프트 제외)</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-4 px-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="optOnlyHbh" checked onchange="refreshExportStudio()" class="w-4 h-4 accent-blue-600">
+            <span>HBH 기입된 방송만 추출</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="optIncReviews" onchange="refreshExportStudio()" class="w-4 h-4 accent-blue-600">
+            <span>직전리뷰 · 실행계획 · 방송후리뷰 본문 함께 포함</span>
+          </label>
+        </div>
+
+        <div id="exportSummaryBar" class="px-3.5 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-bold"></div>
+        <textarea id="exportPreviewArea" readonly
+          class="w-full h-40 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs leading-relaxed text-slate-700 dark:text-slate-300"></textarea>
+      </div>
+
+      <div class="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <button type="button" id="btnTxtDown" onclick="downloadExportTxt()"
+          class="col-span-2 sm:col-span-1 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold disabled:opacity-40">
+          📄 AI용 .txt 다운로드
+        </button>
+        <button type="button" id="btnCsvDown" onclick="downloadExportCsv()"
+          class="h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-bold disabled:opacity-40">
+          📊 엑셀 .csv 다운
+        </button>
+        <button type="button" id="btnCopyClip" onclick="copyExportClipboard()"
+          class="h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-bold disabled:opacity-40">
+          📋 클립보드 복사
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const APP_CONFIG = {
+      GAS_API_URL: 'https://script.google.com/macros/s/AKfycby5OQce2O9jOTm-ID-Nltsf58bPeOxo23WMbcIF6vOl01d1RQBWxsPJQbDyAfLVRkWs/exec',
+    };
+
+    const PASSCODE_STORAGE_KEY = 'PGM_TEAM_PASSCODE_V1';
+    const PAGE_SIZE = 100;
+
+    let accessState = { passcode: '', requireSyncPin: false };
+    let dataState = {
+      lastSyncAt: '',
+      allItems: [],
+      baseMatchedItems: [],
+      filteredItems: [],
+      timeSlotBuckets: [],
+      recentDates: [],
+      defaultDate: '',
+    };
+    let uiState = {
+      channel: 'ALL',
+      fullText: false,
+      hasProductQuery: false,
+      hasStaffQuery: false,
+      hasTrendTarget: false,
+      chartVisible: true,
+      chartFullRange: false,
+      slotGroupMode: 'exact',
+      selectedTimeSlot: 'ALL',
+      lastInlineKey: '',
+      detailOpen: false,
+      visibleLimit: PAGE_SIZE,
+      selectedId: '',
+      mobileOpenIds: new Set(),
+      mobileAllExpanded: false,
+    };
+    let exportState = {
+      rangeMode: false,
+      channel: 'ALL',
+      preset: 'briefing',
+      targetItems: [],
+      txtOutput: '',
+    };
+    let trendChartInstance = null;
+    let chartRafId = null;
+
+    /* ─────────────────────── 샌드박스·인앱 안전 스토리지 래퍼 ─────────────────────── */
+
+    function safeGetStorage(key) {
+      try { return window.localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function safeSetStorage(key, val) {
+      try { window.localStorage.setItem(key, val); } catch (e) {}
+    }
+    function safeRemoveStorage(key) {
+      try { window.localStorage.removeItem(key); } catch (e) {}
+    }
+
+    /* ─────────────────────── 초기화 & 데이터 부트스트랩 ─────────────────────── */
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      registerPwaServiceWorker();
+      bindFilterInputs();
+      bindDelegatedActions();
+      updateChipStyles();
+      initDirectBootstrap();
+    });
+
+    function initTheme() {
+      const saved = safeGetStorage('PGM_THEME');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = saved ? saved === 'dark' : prefersDark;
+      document.documentElement.classList.toggle('dark', isDark);
+      updateThemeIcon();
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      safeSetStorage('PGM_THEME', isDark ? 'dark' : 'light');
+      updateThemeIcon();
+      if (uiState.hasTrendTarget && uiState.chartVisible) {
+        scheduleTrendChartRender();
+      }
+    }
+
+    function updateThemeIcon() {
+      const icon = document.getElementById('themeIcon');
+      if (icon) icon.textContent = document.documentElement.classList.contains('dark') ? '☀️' : '🌙';
+    }
+
+    function registerPwaServiceWorker() {
+      try {
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function normalizeGasUrl(url) {
+      return String(url || '').trim().replace(/\/a\/macros\/[^/]+\/s\//, '/macros/s/');
+    }
+
+    function bindDelegatedActions() {
+      document.addEventListener('click', e => {
+        if (!(e.target instanceof Element)) return;
+
+        const staffBtn = e.target.closest('[data-staff-jump]');
+        if (staffBtn) {
+          e.stopPropagation();
+          const type = staffBtn.getAttribute('data-staff-type');
+          const name = staffBtn.getAttribute('data-staff-name');
+          if (type && name) filterByStaff(type, name);
+          return;
+        }
+
+        const focusBtn = e.target.closest('[data-focus-id]');
+        if (focusBtn) {
+          e.stopPropagation();
+          const targetId = focusBtn.getAttribute('data-focus-id');
+          if (targetId) focusBroadcastItem(targetId);
+        }
+      });
+    }
+
+    function initDirectBootstrap() {
+      try {
+        const urlObj = new URL(window.location.href);
+        const urlKey = urlObj.searchParams.get('k');
+        if (urlKey) {
+          safeSetStorage(PASSCODE_STORAGE_KEY, urlKey.trim());
+          urlObj.searchParams.delete('k');
+          window.history.replaceState({}, '', urlObj.toString());
+        }
+      } catch (e) {}
+
+      accessState.passcode = safeGetStorage(PASSCODE_STORAGE_KEY) || '';
+      bootstrapArchive();
+    }
+
+    function submitPasscode(e) {
+      e.preventDefault();
+      const val = document.getElementById('passcodeInput').value.trim();
+      if (!val) return;
+      accessState.passcode = val;
+      safeSetStorage(PASSCODE_STORAGE_KEY, val);
+      bootstrapArchive();
+    }
+
+    async function callGasApi(action, extra = {}) {
+      const res = await fetch(normalizeGasUrl(APP_CONFIG.GAS_API_URL), {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, passcode: accessState.passcode, ...extra }),
+        redirect: 'follow'
+      });
+      if (!res.ok) throw new Error('API 통신 오류 (HTTP ' + res.status + ')');
+      return await res.json();
+    }
+
+    async function bootstrapArchive() {
+      const loadBox = document.getElementById('loadingBox');
+      const errBox = document.getElementById('errorBox');
+      const retryWrap = document.getElementById('retryWrap');
+      const passForm = document.getElementById('passcodeForm');
+
+      loadBox.classList.remove('hidden');
+      errBox.classList.add('hidden');
+      retryWrap.classList.add('hidden');
+      passForm.classList.add('hidden');
+
+      try {
+        const res = await callGasApi('bootstrap');
+        loadBox.classList.add('hidden');
+
+        if (!res.ok) {
+          if (res.error === 'PASSCODE_REQUIRED') {
+            safeRemoveStorage(PASSCODE_STORAGE_KEY);
+            passForm.classList.remove('hidden');
+            if (accessState.passcode) {
+              errBox.textContent = '접속 코드가 일치하지 않습니다. 다시 확인해 주세요.';
+              errBox.classList.remove('hidden');
+            }
+            return;
+          }
+          errBox.textContent = res.message || '데이터 조회 실패';
+          errBox.classList.remove('hidden');
+          retryWrap.classList.remove('hidden');
+          return;
+        }
+
+        accessState.requireSyncPin = Boolean(res.requireSyncPin);
+        hydrateDataset(res.items || [], res.lastSyncAt);
+
+        document.getElementById('entryGate').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        applyFilters();
+      } catch (err) {
+        loadBox.classList.add('hidden');
+        errBox.textContent = '서버 연결 실패: ' + err.message + ' (Apps Script 배포 권한이 "모든 사용자"로 설정되어 있는지 확인해 주세요)';
+        errBox.classList.remove('hidden');
+        retryWrap.classList.remove('hidden');
+      }
+    }
+
+    async function triggerManualSync() {
+      let syncPin = '';
+      if (accessState.requireSyncPin) {
+        const input = prompt('관리자 갱신 PIN 번호를 입력해 주세요:');
+        if (input === null) return;
+        syncPin = input.trim();
+      }
+
+      const btn = document.getElementById('syncBtn');
+      btn.disabled = true;
+      btn.textContent = '수집 중...';
+      try {
+        const res = await callGasApi('sync', { syncPin });
+        if (!res.ok) {
+          alert(res.message || '동기화 실패');
+        } else {
+          hydrateDataset(res.items || [], res.lastSyncAt);
+          applyFilters();
+        }
+      } catch (err) {
+        alert('동기화 통신 오류: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '↻ 갱신';
+      }
+    }
+
+    /* ─────────────────────── 인메모리 데이터 인덱싱 ─────────────────────── */
+
+    // 한글 자모(ㄱ-ㅎ, ㅏ-ㅣ)까지 유지해 타이핑 도중 검색키가 끊기지 않도록 처리
+    function makeSearchKey(s) {
+      return String(s || '').toLowerCase().replace(/[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
+    }
+
+    function parseSortMin(timeStr) {
+      const m = String(timeStr || '').match(/(\d{1,2}):(\d{2})/);
+      if (!m) return 9999;
+      const h = Number(m[1]), mm = Number(m[2]);
+      return (h < 3 ? h + 24 : h) * 60 + mm;
+    }
+
+    function extractHourBand(timeStr) {
+      const m = String(timeStr || '').match(/^(\d{1,2}):\d{2}$/);
+      if (!m) return '기타';
+      return String(Number(m[1])).padStart(2, '0') + '시대';
+    }
+
+    function splitStaffNames(raw) {
+      return String(raw || '')
+        .split(/[,/·]+/)
+        .map(s => s.trim())
+        .filter(s => s && s !== '-');
+    }
+
+    function hydrateDataset(rawItems, lastSyncAt) {
+      dataState.lastSyncAt = lastSyncAt || '-';
+      dataState.allItems = rawItems.map(it => {
+        const cleanTime = String(it.time || '-').trim();
+        const rawRate = it.rateNum;
+        const safeRate = (rawRate !== null && rawRate !== undefined && rawRate !== '' && Number.isFinite(Number(rawRate)))
+          ? Number(rawRate)
+          : null;
+
+        return {
+          ...it,
+          rateNum: safeRate,
+          date: String(it.date || ''),
+          dow: String(it.dow || ''),
+          channel: String(it.channel || 'TV'),
+          time: cleanTime,
+          hourBand: extractHourBand(cleanTime),
+          product: String(it.product || ''),
+          searchKey: makeSearchKey(it.product),
+          pdKey: makeSearchKey(it.pd),
+          shKey: makeSearchKey(it.sh),
+          bodyLower: [it.product, it.hbh, it.prevReview, it.plan, it.postReview].join(' ').toLowerCase(),
+          sortMin: parseSortMin(cleanTime),
+        };
+      });
+
+      document.getElementById('syncMetaText').textContent =
+        `최신 반영: ${dataState.lastSyncAt} · 총 ${dataState.allItems.length.toLocaleString()}건 로드됨`;
+
+      const dateMap = {};
+      dataState.allItems.forEach(it => {
+        if (!it.date) return;
+        if (!dateMap[it.date]) dateMap[it.date] = { date: it.date, dow: it.dow || '', total: 0, hbhCount: 0 };
+        dateMap[it.date].total++;
+        if (it.hbh && String(it.hbh).trim()) dateMap[it.date].hbhCount++;
+      });
+
+      const todayYmd = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      const sortedDates = Object.keys(dateMap).sort((a, b) => b.localeCompare(a));
+      dataState.defaultDate = sortedDates.find(d => d <= todayYmd && dateMap[d].hbhCount > 0) ||
+                              sortedDates.find(d => d <= todayYmd) ||
+                              sortedDates[0] || todayYmd;
+
+      const upToToday = sortedDates.filter(d => d <= todayYmd);
+      const futureWithHbh = sortedDates.filter(d => d > todayYmd && dateMap[d].hbhCount > 0).reverse();
+      const quickKeys = futureWithHbh.slice(0, 2).reverse().concat(upToToday).slice(0, 8);
+      dataState.recentDates = (quickKeys.length ? quickKeys : sortedDates.slice(0, 8)).map(d => dateMap[d]);
+    }
+
+    /* ─────────────────────── 검색어 · 담당자 · 편성시간 추이 제어 ─────────────────────── */
+
+    function parseSearchInput(qRaw) {
+      const rawTokens = String(qRaw || '').trim().split(/\s+/).filter(Boolean);
+      const prodKeyTokens = [];
+      const prodLowerTokens = [];
+      let inlineExactTime = '';
+      let inlineHourBand = '';
+
+      rawTokens.forEach(tk => {
+        const exactMatch = tk.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+        if (exactMatch) {
+          inlineExactTime = String(Number(exactMatch[1])).padStart(2, '0') + ':' + exactMatch[2];
+          return;
+        }
+        const hourMatch = tk.match(/^([01]?\d|2[0-3])시대$/);
+        if (hourMatch) {
+          inlineHourBand = String(Number(hourMatch[1])).padStart(2, '0') + '시대';
+          return;
+        }
+        const sk = makeSearchKey(tk);
+        if (sk) {
+          prodKeyTokens.push(sk);
+          prodLowerTokens.push(tk.toLowerCase());
+        }
+      });
+
+      return {
+        hasProductQuery: prodKeyTokens.length > 0,
+        prodKeyTokens,
+        prodLowerTokens,
+        inlineExactTime,
+        inlineHourBand,
+        inlineKey: inlineExactTime ? ('exact:' + inlineExactTime) : (inlineHourBand ? ('hour:' + inlineHourBand) : ''),
+      };
+    }
+
+    function hasAnyStaffInput() {
+      return Boolean(
+        document.getElementById('pdInput').value.trim() ||
+        document.getElementById('shInput').value.trim()
+      );
+    }
+
+    function bindFilterInputs() {
+      const qEl = document.getElementById('qInput');
+      const pdEl = document.getElementById('pdInput');
+      const shEl = document.getElementById('shInput');
+      const dfEl = document.getElementById('filterDateFrom');
+      const dtEl = document.getElementById('filterDateTo');
+
+      qEl.addEventListener('input', () => {
+        const hadTargetBefore = uiState.hasTrendTarget;
+        document.getElementById('clearBtn').style.display = qEl.value ? 'flex' : 'none';
+        const parsed = parseSearchInput(qEl.value);
+        if (!parsed.inlineKey) uiState.selectedTimeSlot = 'ALL';
+        if (!hadTargetBefore && parsed.hasProductQuery) uiState.chartVisible = true;
+        if (!parsed.hasProductQuery && !hasAnyStaffInput()) {
+          uiState.chartVisible = true;
+          uiState.chartFullRange = false;
+        }
+        uiState.visibleLimit = PAGE_SIZE;
+        applyFilters();
+      });
+
+      [pdEl, shEl].forEach(el => {
+        el.addEventListener('input', () => {
+          const hadTargetBefore = uiState.hasTrendTarget;
+          const staffNow = hasAnyStaffInput();
+          const parsed = parseSearchInput(qEl.value);
+          if (!parsed.inlineKey) uiState.selectedTimeSlot = 'ALL';
+          if (!hadTargetBefore && staffNow) uiState.chartVisible = true;
+          if (!parsed.hasProductQuery && !staffNow) {
+            uiState.chartVisible = true;
+            uiState.chartFullRange = false;
+          }
+          uiState.visibleLimit = PAGE_SIZE;
+          applyFilters();
+        });
+      });
+
+      [dfEl, dtEl].forEach(el => {
+        el.addEventListener('change', () => {
+          uiState.visibleLimit = PAGE_SIZE;
+          applyFilters();
+        });
+      });
+    }
+
+    function clearSearch() {
+      const qEl = document.getElementById('qInput');
+      qEl.value = '';
+      document.getElementById('clearBtn').style.display = 'none';
+      uiState.selectedTimeSlot = 'ALL';
+      uiState.lastInlineKey = '';
+      if (!hasAnyStaffInput()) {
+        uiState.chartVisible = true;
+        uiState.chartFullRange = false;
+      }
+      uiState.visibleLimit = PAGE_SIZE;
+      applyFilters();
+      qEl.focus();
+    }
+
+    function filterByStaff(type, name) {
+      document.getElementById('qInput').value = '';
+      document.getElementById('clearBtn').style.display = 'none';
+      document.getElementById('pdInput').value = type === 'pd' ? name : '';
+      document.getElementById('shInput').value = type === 'sh' ? name : '';
+
+      uiState.chartVisible = true;
+      uiState.chartFullRange = false;
+      uiState.selectedTimeSlot = 'ALL';
+      uiState.lastInlineKey = '';
+      uiState.visibleLimit = PAGE_SIZE;
+
+      applyFilters();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function clearStaffFilter() {
+      document.getElementById('pdInput').value = '';
+      document.getElementById('shInput').value = '';
+      uiState.selectedTimeSlot = 'ALL';
+      if (!parseSearchInput(document.getElementById('qInput').value).hasProductQuery) {
+        uiState.chartVisible = true;
+        uiState.chartFullRange = false;
+      }
+      uiState.visibleLimit = PAGE_SIZE;
+      applyFilters();
+    }
+
+    function setChannel(ch) {
+      uiState.channel = ch;
+      uiState.visibleLimit = PAGE_SIZE;
+      updateChipStyles();
+      applyFilters();
+    }
+
+    function toggleFullText() {
+      uiState.fullText = !uiState.fullText;
+      uiState.visibleLimit = PAGE_SIZE;
+      updateChipStyles();
+      applyFilters();
+    }
+
+    function toggleChartVisibility() {
+      if (!uiState.hasTrendTarget) return;
+      uiState.chartVisible = !uiState.chartVisible;
+      updateChipStyles();
+      renderTrendSection();
+    }
+
+    function toggleChartRangeLimit() {
+      uiState.chartFullRange = !uiState.chartFullRange;
+      scheduleTrendChartRender();
+    }
+
+    function setSlotGroupMode(mode) {
+      if (uiState.slotGroupMode === mode) return;
+      uiState.slotGroupMode = mode;
+      uiState.selectedTimeSlot = 'ALL';
+      stripInlineTimeFromInput();
+      uiState.visibleLimit = PAGE_SIZE;
+      applyFilters();
+    }
+
+    function selectTimeSlot(slotKey) {
+      uiState.selectedTimeSlot = (uiState.selectedTimeSlot === slotKey && slotKey !== 'ALL') ? 'ALL' : slotKey;
+      stripInlineTimeFromInput();
+      uiState.visibleLimit = PAGE_SIZE;
+      applyFilters();
+    }
+
+    function stripInlineTimeFromInput() {
+      const qEl = document.getElementById('qInput');
+      const cleaned = qEl.value
+        .split(/\s+/)
+        .filter(tk => !/^([01]?\d|2[0-3]):([0-5]\d)$/.test(tk) && !/^([01]?\d|2[0-3])시대$/.test(tk))
+        .join(' ')
+        .trim();
+      if (cleaned !== qEl.value.trim()) {
+        qEl.value = cleaned;
+        uiState.lastInlineKey = '';
+      }
+    }
+
+    function toggleDetailDrawer() {
+      uiState.detailOpen = !uiState.detailOpen;
+      document.getElementById('detailDrawer').classList.toggle('hidden', !uiState.detailOpen);
+      updateChipStyles();
+    }
+
+    function resetAllFilters() {
+      document.getElementById('qInput').value = '';
+      document.getElementById('clearBtn').style.display = 'none';
+      document.getElementById('filterDateFrom').value = '';
+      document.getElementById('filterDateTo').value = '';
+      document.getElementById('pdInput').value = '';
+      document.getElementById('shInput').value = '';
+      document.getElementById('sortSelect').value = 'latest';
+      uiState.channel = 'ALL';
+      uiState.fullText = false;
+      uiState.hasProductQuery = false;
+      uiState.hasStaffQuery = false;
+      uiState.hasTrendTarget = false;
+      uiState.chartVisible = true;
+      uiState.chartFullRange = false;
+      uiState.slotGroupMode = 'exact';
+      uiState.selectedTimeSlot = 'ALL';
+      uiState.lastInlineKey = '';
+      uiState.visibleLimit = PAGE_SIZE;
+      updateChipStyles();
+      applyFilters();
+    }
+
+    function updateChipStyles() {
+      const activeCls = 'bg-blue-50 dark:bg-blue-950/70 border-blue-500 text-blue-600 dark:text-blue-300';
+      const idleCls = 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300';
+
+      document.querySelectorAll('.ch-chip').forEach(btn => {
+        const on = btn.getAttribute('data-ch') === uiState.channel;
+        btn.className = `ch-chip px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0 ${on ? activeCls : idleCls}`;
+      });
+
+      const setChip = (id, on) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = `px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0 ${on ? activeCls : idleCls}`;
+      };
+
+      setChip('fullTextChip', uiState.fullText);
+
+      const chartChip = document.getElementById('chartToggleChip');
+      if (chartChip) {
+        if (!uiState.hasTrendTarget) {
+          chartChip.className = 'hidden';
+        } else {
+          chartChip.textContent = uiState.chartVisible ? '📈 추이차트 ON' : '📈 추이차트 OFF';
+          chartChip.className = `px-3 py-1.5 rounded-full text-xs font-bold border transition shrink-0 ${uiState.chartVisible ? activeCls : idleCls}`;
+        }
+      }
+
+      const hasDetailVal = Boolean(
+        document.getElementById('filterDateFrom').value ||
+        document.getElementById('filterDateTo').value ||
+        document.getElementById('pdInput').value.trim() ||
+        document.getElementById('shInput').value.trim()
+      );
+      setChip('detailChip', uiState.detailOpen || hasDetailVal);
+    }
+
+    function buildTimeSlotBuckets(items, mode) {
+      const map = {};
+      items.forEach(it => {
+        const key = mode === 'hour' ? it.hourBand : (it.time || '-');
+        if (!map[key]) {
+          const bandMin = mode === 'hour' && /^\d{2}시대$/.test(key)
+            ? parseSortMin(key.slice(0, 2) + ':00')
+            : it.sortMin;
+          map[key] = { key, count: 0, ratedCount: 0, rateSum: 0, sortMin: bandMin };
+        }
+        map[key].count++;
+        if (it.rateNum !== null) {
+          map[key].ratedCount++;
+          map[key].rateSum += it.rateNum;
+        }
+      });
+
+      return Object.values(map)
+        .map(b => ({
+          ...b,
+          avgRate: b.ratedCount ? Math.round((b.rateSum / b.ratedCount) * 10) / 10 : null,
+        }))
+        .sort((a, b) => a.sortMin - b.sortMin || a.key.localeCompare(b.key));
+    }
+
+    function applyFilters() {
+      const qRaw = document.getElementById('qInput').value;
+      const parsed = parseSearchInput(qRaw);
+      const pdRaw = document.getElementById('pdInput').value.trim();
+      const shRaw = document.getElementById('shInput').value.trim();
+      const pdKey = makeSearchKey(pdRaw);
+      const shKey = makeSearchKey(shRaw);
+
+      uiState.hasProductQuery = parsed.hasProductQuery;
+      uiState.hasStaffQuery = Boolean(pdKey || shKey);
+      uiState.hasTrendTarget = uiState.hasProductQuery || uiState.hasStaffQuery;
+
+      if (parsed.inlineKey !== uiState.lastInlineKey) {
+        uiState.lastInlineKey = parsed.inlineKey;
+        if (parsed.inlineExactTime) {
+          uiState.slotGroupMode = 'exact';
+          uiState.selectedTimeSlot = parsed.inlineExactTime;
+        } else if (parsed.inlineHourBand) {
+          uiState.slotGroupMode = 'hour';
+          uiState.selectedTimeSlot = parsed.inlineHourBand;
+        } else if (uiState.hasTrendTarget) {
+          uiState.selectedTimeSlot = 'ALL';
+        }
+      }
+
+      if (!uiState.hasTrendTarget) {
+        uiState.selectedTimeSlot = 'ALL';
+      }
+
+      const dateFrom = document.getElementById('filterDateFrom').value;
+      const dateTo = document.getElementById('filterDateTo').value;
+      const sortMode = document.getElementById('sortSelect').value;
+
+      const baseMatched = dataState.allItems.filter(it => {
+        if (uiState.channel !== 'ALL' && it.channel !== uiState.channel) return false;
+        if (dateFrom && it.date < dateFrom) return false;
+        if (dateTo && it.date > dateTo) return false;
+        if (pdKey && !it.pdKey.includes(pdKey)) return false;
+        if (shKey && !it.shKey.includes(shKey)) return false;
+
+        if (!parsed.hasProductQuery) {
+          if (!uiState.hasStaffQuery) {
+            if (parsed.inlineExactTime && it.time !== parsed.inlineExactTime) return false;
+            if (parsed.inlineHourBand && it.hourBand !== parsed.inlineHourBand) return false;
+          }
+          return true;
+        }
+
+        const prodHit = parsed.prodKeyTokens.every(tk => it.searchKey.includes(tk));
+        if (!prodHit) {
+          if (!uiState.fullText) return false;
+          if (!parsed.prodLowerTokens.every(tk => it.bodyLower.includes(tk))) return false;
+        }
+        return true;
+      });
+
+      dataState.baseMatchedItems = baseMatched;
+
+      if (uiState.hasTrendTarget) {
+        dataState.timeSlotBuckets = buildTimeSlotBuckets(baseMatched, uiState.slotGroupMode);
+        const slotExists = dataState.timeSlotBuckets.some(b => b.key === uiState.selectedTimeSlot);
+        if (uiState.selectedTimeSlot !== 'ALL' && !slotExists && !parsed.inlineKey) {
+          uiState.selectedTimeSlot = 'ALL';
+        }
+      } else {
+        dataState.timeSlotBuckets = [];
+      }
+
+      const finalMatched = (uiState.hasTrendTarget && uiState.selectedTimeSlot !== 'ALL')
+        ? baseMatched.filter(it =>
+            (uiState.slotGroupMode === 'hour' ? it.hourBand : it.time) === uiState.selectedTimeSlot
+          )
+        : baseMatched.slice();
+
+      finalMatched.sort((a, b) => {
+        if (sortMode === 'rateDesc') return (b.rateNum ?? -1) - (a.rateNum ?? -1);
+        if (sortMode === 'rateAsc') return (a.rateNum ?? 99999) - (b.rateNum ?? 99999);
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return b.sortMin - a.sortMin;
+      });
+
+      dataState.filteredItems = finalMatched;
+
+      if (!finalMatched.some(x => x.id === uiState.selectedId)) {
+        uiState.selectedId = finalMatched[0] ? finalMatched[0].id : '';
+      }
+
+      // 리스트와 KPI를 먼저 그린 뒤 차트를 그려 차트 라이브러리 지연 시에도 화면이 멈추지 않도록 보장
+      updateChipStyles();
+      renderKpis(finalMatched);
+      renderStaffFunBanner(finalMatched, pdRaw, shRaw);
+      renderListAndInspector();
+      renderTrendSection(pdRaw, shRaw);
+    }
+
+    function renderKpis(items) {
+      let sum = 0, rated = 0, max = null, over100 = 0;
+      items.forEach(it => {
+        if (it.rateNum !== null) {
+          sum += it.rateNum;
+          rated++;
+          if (max === null || it.rateNum > max) max = it.rateNum;
+          if (it.rateNum >= 100) over100++;
+        }
+      });
+
+      document.getElementById('kpiCount').textContent = items.length.toLocaleString() + '건';
+      document.getElementById('kpiAvg').textContent = rated ? (Math.round((sum / rated) * 10) / 10 + '%') : '-';
+      document.getElementById('kpiMax').textContent = max !== null ? (max + '%') : '-';
+      document.getElementById('kpiHitRatio').textContent = rated
+        ? `${Math.round((over100 / rated) * 100)}% (${over100}건)`
+        : '-';
+    }
+
+    /* ─────────────────────── 담당자 재미요소 스탯 배너 ─────────────────────── */
+
+    function getStaffLabel(pdRaw, shRaw) {
+      const parts = [];
+      if (pdRaw) parts.push(`PD ${pdRaw}`);
+      if (shRaw) parts.push(`SH ${shRaw}`);
+      return parts.join(' · ');
+    }
+
+    function renderStaffFunBanner(items, pdRaw, shRaw) {
+      const banner = document.getElementById('staffFunBanner');
+      if (!uiState.hasStaffQuery) {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        return;
+      }
+
+      banner.classList.remove('hidden');
+      const staffTitle = getStaffLabel(pdRaw, shRaw);
+
+      if (!items.length) {
+        banner.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs sm:text-sm font-extrabold text-indigo-900 dark:text-indigo-200">
+              🎬 ${escapeHtml(staffTitle)} — 조건에 해당하는 방송 기록이 없습니다.
+            </div>
+            <button type="button" onclick="clearStaffFilter()"
+              class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300">
+              담당자 필터 해제 ✕
+            </button>
+          </div>`;
+        return;
+      }
+
+      const chrono = items.slice().sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return a.sortMin - b.sortMin;
+      });
+
+      const firstDate = chrono[0].date.slice(2).replace(/-/g, '.');
+      const lastDate = chrono[chrono.length - 1].date.slice(2).replace(/-/g, '.');
+      const periodLabel = firstDate === lastDate ? firstDate : `${firstDate} ~ ${lastDate}`;
+
+      let tvCnt = 0, tcCnt = 0, ratedCnt = 0, over100Cnt = 0, over120Cnt = 0;
+      let curStreak = 0, maxStreak = 0;
+      let bestItem = null;
+
+      chrono.forEach(it => {
+        if (it.channel === 'TC') tcCnt++; else tvCnt++;
+        if (it.rateNum !== null) {
+          ratedCnt++;
+          if (!bestItem || it.rateNum >= bestItem.rateNum) bestItem = it;
+          if (it.rateNum >= 100) {
+            over100Cnt++;
+            curStreak++;
+            if (curStreak > maxStreak) maxStreak = curStreak;
+            if (it.rateNum >= 120) over120Cnt++;
+          } else {
+            curStreak = 0;
+          }
+        }
+      });
+
+      const hitPct = ratedCnt ? Math.round((over100Cnt / ratedCnt) * 100) : 0;
+      const slotTag = uiState.selectedTimeSlot !== 'ALL' ? ` · ${uiState.selectedTimeSlot} 편성` : '';
+
+      const bestHtml = bestItem
+        ? `<button type="button" data-focus-id="${escapeHtml(bestItem.id)}"
+             class="text-left group w-full bg-white/85 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-800 rounded-xl p-2.5 border border-indigo-100 dark:border-slate-700/80 transition">
+             <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-between">
+               <span>👑 최고 기록 (클릭 시 이동)</span>
+               <span class="font-extrabold text-rose-600 dark:text-rose-400">${escapeHtml(bestItem.rateRaw)}</span>
+             </div>
+             <div class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate mt-0.5 group-hover:text-blue-600">
+               ${escapeHtml(bestItem.product)}
+             </div>
+           </button>`
+        : `<div class="bg-white/85 dark:bg-slate-800/80 rounded-xl p-2.5 border border-indigo-100 dark:border-slate-700/80">
+             <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">👑 최고 기록</div>
+             <div class="text-xs font-bold text-slate-400 mt-0.5">실적 집계 전</div>
+           </div>`;
+
+      banner.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold shadow-sm">
+              🎬 ${escapeHtml(staffTitle)} 리포트
+            </span>
+            <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
+              기간 ${escapeHtml(periodLabel)}${escapeHtml(slotTag)}
+            </span>
+          </div>
+          <button type="button" onclick="clearStaffFilter()"
+            class="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-slate-800 hover:bg-white border border-indigo-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 transition">
+            담당자 필터 해제 ✕
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div class="bg-white/85 dark:bg-slate-800/80 rounded-xl p-2.5 border border-indigo-100 dark:border-slate-700/80">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">📺 기간 내 총 방송</div>
+            <div class="text-sm font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
+              ${items.length.toLocaleString()}건
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">(TV ${tvCnt} · TC ${tcCnt})</span>
+            </div>
+          </div>
+
+          <div class="bg-white/85 dark:bg-slate-800/80 rounded-xl p-2.5 border border-indigo-100 dark:border-slate-700/80">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">🏆 100%↑ 돌파 횟수</div>
+            <div class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
+              ${over100Cnt}회
+              <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">(${hitPct}%${over120Cnt ? ` · 120%↑ ${over120Cnt}회` : ''})</span>
+            </div>
+          </div>
+
+          <div class="bg-white/85 dark:bg-slate-800/80 rounded-xl p-2.5 border border-indigo-100 dark:border-slate-700/80">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">🔥 최장 연속 100%↑</div>
+            <div class="text-sm font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">
+              ${maxStreak >= 2 ? `${maxStreak}연속 홈런!` : (maxStreak === 1 ? '1회 달성' : '-')}
+            </div>
+          </div>
+
+          ${bestHtml}
+        </div>
+      `;
+    }
+
+    /* ─────────────────────── 상품 · 담당자 · 편성시간별 추이 차트 ─────────────────────── */
+
+    function renderTrendSection(pdRaw = '', shRaw = '') {
+      const card = document.getElementById('trendChartCard');
+      const slotBanner = document.getElementById('activeSlotBanner');
+      const titleEl = document.getElementById('trendChartTitle');
+
+      if (!uiState.hasTrendTarget || !dataState.baseMatchedItems.length) {
+        card.classList.add('hidden');
+        slotBanner.classList.add('hidden');
+        destroyTrendChart();
+        return;
+      }
+
+      const staffTitle = getStaffLabel(
+        pdRaw || document.getElementById('pdInput').value.trim(),
+        shRaw || document.getElementById('shInput').value.trim()
+      );
+
+      if (uiState.hasProductQuery && uiState.hasStaffQuery) {
+        titleEl.textContent = `📈 상품 × ${staffTitle} 달성률 추이`;
+      } else if (uiState.hasStaffQuery) {
+        titleEl.textContent = `🎬 ${staffTitle} 방송 달성률 추이`;
+      } else {
+        titleEl.textContent = '📈 상품 주문달성률 추이';
+      }
+
+      if (!uiState.chartVisible) {
+        card.classList.add('hidden');
+        destroyTrendChart();
+
+        if (uiState.selectedTimeSlot !== 'ALL') {
+          document.getElementById('activeSlotBannerText').textContent =
+            `⏰ 현재 [${uiState.selectedTimeSlot}] 편성 방송만 필터링 중입니다 (${dataState.filteredItems.length}건)`;
+          slotBanner.classList.remove('hidden');
+        } else {
+          slotBanner.classList.add('hidden');
+        }
+        return;
+      }
+
+      slotBanner.classList.add('hidden');
+      card.classList.remove('hidden');
+
+      renderSlotModeToggle();
+      renderTimeSlotChips();
+      scheduleTrendChartRender();
+    }
+
+    function renderSlotModeToggle() {
+      const exactBtn = document.getElementById('slotModeExactBtn');
+      const hourBtn = document.getElementById('slotModeHourBtn');
+      const onCls = 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm';
+      const offCls = 'text-slate-500 dark:text-slate-400 hover:text-slate-700';
+
+      exactBtn.className = `px-2 py-0.5 rounded-md text-[11px] font-bold transition ${uiState.slotGroupMode === 'exact' ? onCls : offCls}`;
+      hourBtn.className = `px-2 py-0.5 rounded-md text-[11px] font-bold transition ${uiState.slotGroupMode === 'hour' ? onCls : offCls}`;
+    }
+
+    function renderTimeSlotChips() {
+      const bar = document.getElementById('timeSlotChipsBar');
+      const baseAll = dataState.baseMatchedItems;
+      let totalRated = 0, totalSum = 0;
+      baseAll.forEach(it => {
+        if (it.rateNum !== null) {
+          totalRated++;
+          totalSum += it.rateNum;
+        }
+      });
+      const allAvg = totalRated ? (Math.round((totalSum / totalRated) * 10) / 10 + '%') : null;
+
+      const isAllSelected = uiState.selectedTimeSlot === 'ALL';
+      const selectedCls = 'bg-blue-600 text-white border-blue-600 shadow-sm';
+      const normalCls = 'bg-slate-50 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-400';
+
+      const chipsHtml = [
+        `<button type="button" data-slot-key="ALL"
+          class="slot-chip shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${isAllSelected ? selectedCls : normalCls}">
+          전체 시간 · ${baseAll.length}회${allAvg ? ` (${allAvg})` : ''}
+        </button>`
+      ];
+
+      dataState.timeSlotBuckets.forEach(b => {
+        const active = uiState.selectedTimeSlot === b.key;
+        let rateSpan = '';
+        if (b.avgRate !== null) {
+          const rateColor = active
+            ? 'text-blue-100'
+            : (b.avgRate >= 100 ? 'text-rose-600 dark:text-rose-400' : (b.avgRate >= 80 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'));
+          rateSpan = ` <span class="${rateColor}">(${b.avgRate}%)</span>`;
+        }
+        chipsHtml.push(
+          `<button type="button" data-slot-key="${escapeHtml(b.key)}"
+            class="slot-chip shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${active ? selectedCls : normalCls}">
+            ${escapeHtml(b.key)} · ${b.count}회${rateSpan}
+          </button>`
+        );
+      });
+
+      bar.innerHTML = chipsHtml.join('');
+      bar.querySelectorAll('.slot-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectTimeSlot(btn.getAttribute('data-slot-key'));
+        });
+      });
+    }
+
+    function destroyTrendChart() {
+      if (chartRafId) {
+        cancelAnimationFrame(chartRafId);
+        chartRafId = null;
+      }
+      if (trendChartInstance) {
+        try { trendChartInstance.destroy(); } catch (e) {}
+        trendChartInstance = null;
+      }
+    }
+
+    function scheduleTrendChartRender() {
+      if (chartRafId) cancelAnimationFrame(chartRafId);
+      chartRafId = requestAnimationFrame(() => {
+        chartRafId = null;
+        renderTrendChart();
+      });
+    }
+
+    function renderTrendChart() {
+      if (!uiState.hasTrendTarget || !uiState.chartVisible) return;
+
+      const canvasWrap = document.getElementById('trendCanvasWrap');
+      const emptyNotice = document.getElementById('trendEmptyNotice');
+      const limitBtn = document.getElementById('chartLimitBtn');
+      const subInfo = document.getElementById('chartSubInfo');
+
+      if (typeof Chart === 'undefined') {
+        canvasWrap.classList.add('hidden');
+        emptyNotice.textContent = '차트 라이브러리(Chart.js)를 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.';
+        emptyNotice.classList.remove('hidden');
+        return;
+      }
+
+      const ratedChronoDesc = dataState.filteredItems
+        .filter(it => it.rateNum !== null)
+        .slice()
+        .sort((a, b) => {
+          if (a.date !== b.date) return b.date.localeCompare(a.date);
+          return b.sortMin - a.sortMin;
+        });
+
+      const slotTitle = uiState.selectedTimeSlot === 'ALL'
+        ? '전체 편성시간'
+        : `${uiState.selectedTimeSlot} 편성`;
+
+      if (!ratedChronoDesc.length) {
+        canvasWrap.classList.add('hidden');
+        emptyNotice.textContent = '선택한 조건에 달성률이 기입된 방송 기록이 아직 없습니다.';
+        emptyNotice.classList.remove('hidden');
+        limitBtn.classList.add('hidden');
+        subInfo.textContent = `— ${slotTitle} (실적 기입 0회)`;
+        destroyTrendChart();
+        return;
+      }
+
+      canvasWrap.classList.remove('hidden');
+      emptyNotice.classList.add('hidden');
+
+      if (ratedChronoDesc.length > 35) {
+        limitBtn.classList.remove('hidden');
+        limitBtn.textContent = uiState.chartFullRange
+          ? '최근 35회만 보기'
+          : `전체 ${ratedChronoDesc.length}회 보기`;
+      } else {
+        limitBtn.classList.add('hidden');
+      }
+
+      const sliced = uiState.chartFullRange ? ratedChronoDesc : ratedChronoDesc.slice(0, 35);
+      const sample = sliced.slice().sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return a.sortMin - b.sortMin;
+      });
+
+      const avgRate = Math.round((sample.reduce((acc, x) => acc + x.rateNum, 0) / sample.length) * 10) / 10;
+      const countText = (!uiState.chartFullRange && ratedChronoDesc.length > 35)
+        ? `최근 ${sample.length}회 / 총 ${ratedChronoDesc.length}회`
+        : `${sample.length}회차`;
+      subInfo.textContent = `— ${slotTitle} (${countText} · 평균 ${avgRate}%)`;
+
+      const multiYear = new Set(sample.map(it => it.date.slice(0, 4))).size > 1;
+      const showTimeUnderDate = uiState.selectedTimeSlot === 'ALL' && sample.length <= 18;
+
+      const labels = sample.map(it => {
+        const dLabel = multiYear
+          ? `${it.date.slice(2).replace(/-/g, '.')}(${it.dow})`
+          : `${it.date.slice(5).replace('-', '.')}(${it.dow})`;
+        return showTimeUnderDate ? [dLabel, it.time] : dLabel;
+      });
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const tickColor = isDark ? '#94a3b8' : '#64748b';
+      const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.2)';
+      const avgLineColor = isDark ? 'rgba(251, 191, 36, 0.75)' : 'rgba(217, 119, 6, 0.65)';
+
+      if (trendChartInstance) {
+        try { trendChartInstance.destroy(); } catch (e) {}
+        trendChartInstance = null;
+      }
+
+      const datasets = [
+        {
+          label: '주문달성률(%)',
+          data: sample.map(it => it.rateNum),
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59, 130, 246, 0.12)',
+          borderWidth: 2.5,
+          fill: sample.length > 1,
+          tension: 0.25,
+          pointRadius: sample.length === 1 ? 7 : 4.5,
+          pointHoverRadius: 7.5,
+          pointBackgroundColor: sample.map(it =>
+            it.rateNum >= 100 ? '#e11d48' : (it.rateNum >= 80 ? '#10b981' : '#3b82f6')
+          ),
+        }
+      ];
+
+      if (sample.length >= 2) {
+        datasets.push({
+          label: `구간 평균 (${avgRate}%)`,
+          data: sample.map(() => avgRate),
+          borderColor: avgLineColor,
+          borderWidth: 1.5,
+          borderDash: [5, 5],
+          pointRadius: 0,
+          pointHoverRadius: 0,
+          fill: false,
+        });
+      }
+
+      try {
+        const canvasEl = document.getElementById('trendCanvas');
+        if (!canvasEl) return;
+        const ctx = canvasEl.getContext('2d');
+        trendChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 180 },
+            interaction: { mode: 'index', intersect: false },
+            onClick: (_, elements) => {
+              if (!elements || !elements.length) return;
+              const target = sample[elements[0].index];
+              if (target) focusBroadcastItem(target.id);
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                filter: item => item.datasetIndex === 0,
+                callbacks: {
+                  title: items => {
+                    if (!items.length) return '';
+                    const it = sample[items[0].dataIndex];
+                    return `${it.date}(${it.dow}) ${it.time} [${it.channel}]`;
+                  },
+                  label: ctxItem => {
+                    const it = sample[ctxItem.dataIndex];
+                    return [
+                      `상품: ${it.product}`,
+                      `달성률: ${it.rateRaw} (구간 평균 ${avgRate}%)`,
+                      `PD ${it.pd || '-'} / SH ${it.sh || '-'}`
+                    ];
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                ticks: { color: tickColor, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 10 },
+                grid: { display: false }
+              },
+              y: {
+                beginAtZero: true,
+                ticks: { color: tickColor, font: { size: 11 }, callback: v => v + '%' },
+                grid: { color: gridColor }
+              }
+            }
+          }
+        });
+      } catch (err) {
+        console.error('Chart rendering error:', err);
+      }
+    }
+
+    /* ─────────────────────── 리스트 & 데스크톱 Split View 렌더링 ─────────────────────── */
+
+    function getRateBadgeClass(rateNum) {
+      if (rateNum === null) return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
+      if (rateNum >= 100) return 'bg-rose-50 text-rose-600 dark:bg-rose-950/70 dark:text-rose-300 ring-1 ring-rose-200 dark:ring-rose-800/60';
+      if (rateNum >= 80) return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 ring-1 ring-emerald-200 dark:ring-emerald-800/60';
+      return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+    }
+
+    function getChannelBadgeClass(ch) {
+      return ch === 'TC'
+        ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300'
+        : 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300';
+    }
+
+    function buildReviewSectionsHtml(it) {
+      const blocks = [];
+      const addSec = (label, text, accent = false) => {
+        if (!text) return;
+        const borderCls = accent
+          ? 'border-amber-200/80 dark:border-amber-800/50 bg-amber-50/40 dark:bg-amber-950/20'
+          : 'border-slate-200/70 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50';
+        blocks.push(`
+          <div class="rounded-2xl border ${borderCls} p-3.5">
+            <div class="text-xs font-extrabold text-blue-600 dark:text-blue-400 mb-1.5">${escapeHtml(label)}</div>
+            <div class="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200">${escapeHtml(text)}</div>
+          </div>
+        `);
+      };
+
+      addSec('직전 실적 · 조건 (HBH)', it.hbh);
+      addSec('직전 방송 리뷰 · 연출 개선사항', it.prevReview);
+      addSec('실행계획 (소구점 · SH 스토리텔링 · 운영플랜)', it.plan);
+      addSec('방송 후 리뷰 · 심의 · VOC', it.postReview, true);
+
+      if (!blocks.length) {
+        return '<div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-4 text-xs text-slate-400">상세 리뷰 작성 내역이 아직 없습니다.</div>';
+      }
+      return blocks.join('');
+    }
+
+    function renderListAndInspector() {
+      const listEl = document.getElementById('listContainer');
+      const moreBtn = document.getElementById('loadMoreBtn');
+      const inspectorEl = document.getElementById('desktopInspector');
+      const items = dataState.filteredItems;
+
+      if (!items.length) {
+        listEl.innerHTML = '<div class="bg-white dark:bg-slate-900 rounded-2xl p-12 text-center text-sm text-slate-400 border border-slate-200/60 dark:border-slate-800">조건에 맞는 방송 기록이 없습니다.</div>';
+        moreBtn.classList.add('hidden');
+        inspectorEl.innerHTML = '<div class="py-20 text-center text-sm text-slate-400">좌측 검색 조건을 조정해 방송을 선택해 주세요.</div>';
+        return;
+      }
+
+      const slice = items.slice(0, uiState.visibleLimit);
+      moreBtn.classList.toggle('hidden', items.length <= uiState.visibleLimit);
+      if (items.length > uiState.visibleLimit) {
+        moreBtn.textContent = `더 보기 (${slice.length.toLocaleString()} / ${items.length.toLocaleString()}건)`;
+      }
+
+      listEl.innerHTML = slice.map((it, idx) => {
+        const isSelected = it.id === uiState.selectedId;
+        const isMobOpen = uiState.mobileAllExpanded || uiState.mobileOpenIds.has(it.id);
+        const shortDate = it.date.slice(2).replace(/-/g, '.');
+        const rateTxt = it.rateRaw || '실적 미기입';
+        const hasValidTime = it.time && it.time !== '-';
+        const firstPd = splitStaffNames(it.pd)[0] || '';
+
+        const pills = [];
+        if (it.hbh) pills.push('<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">HBH</span>');
+        if (it.prevReview) pills.push('<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">직전리뷰</span>');
+        if (it.plan) pills.push('<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">실행계획</span>');
+        if (it.postReview) pills.push('<span class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-[11px] font-bold text-amber-700 dark:text-amber-300">방송후리뷰</span>');
+
+        const activeRing = isSelected
+          ? 'lg:ring-2 lg:ring-blue-500 lg:border-blue-400 dark:lg:border-blue-500'
+          : 'border-slate-200/70 dark:border-slate-800';
+
+        return `
+          <article data-card-id="${escapeHtml(it.id)}"
+            class="bg-white dark:bg-slate-900 rounded-2xl p-4 border shadow-sm transition cursor-pointer hover:border-blue-300 dark:hover:border-slate-700 ${activeRing}">
+            <div onclick="handleCardClickByIdx(${idx})">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${getChannelBadgeClass(it.channel)}">${escapeHtml(it.channel)}</span>
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(shortDate)}(${escapeHtml(it.dow)}) ${escapeHtml(it.time)}</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold ${getRateBadgeClass(it.rateNum)}">${escapeHtml(rateTxt)}</span>
+              </div>
+              <h3 class="text-[15px] font-bold leading-snug mb-1.5 break-keep">${escapeHtml(it.product)}</h3>
+              <div class="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
+                <span>PD <b class="text-slate-700 dark:text-slate-200">${escapeHtml(it.pd || '-')}</b></span>
+                <span>·</span>
+                <span>SH ${escapeHtml(it.sh || '-')}</span>
+              </div>
+              <div class="flex flex-wrap gap-1 mt-2.5">${pills.join('')}</div>
+            </div>
+
+            <div class="${isMobOpen ? 'block' : 'hidden'} lg:hidden mt-3.5 pt-3.5 border-t border-dashed border-slate-200 dark:border-slate-800 space-y-2.5">
+              <div class="flex flex-wrap gap-1.5 pb-1">
+                <button type="button" onclick="searchSimilarByIdx(${idx}, false)"
+                  class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
+                  🔍 동일 상품 추이
+                </button>
+                ${hasValidTime ? `
+                <button type="button" onclick="searchSimilarByIdx(${idx}, true)"
+                  class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold">
+                  ⏰ ${escapeHtml(it.time)} 편성 추이
+                </button>` : ''}
+                ${firstPd ? `
+                <button type="button" data-staff-jump="1" data-staff-type="pd" data-staff-name="${escapeHtml(firstPd)}"
+                  class="px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 text-[11px] font-bold">
+                  🎬 ${escapeHtml(firstPd)} PD 추이
+                </button>` : ''}
+                <button type="button" onclick="copyRecordByIdx(${idx})"
+                  class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold">
+                  📋 리뷰 복사
+                </button>
+              </div>
+              ${buildReviewSectionsHtml(it)}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      renderDesktopInspector();
+    }
+
+    function renderDesktopInspector() {
+      const inspectorEl = document.getElementById('desktopInspector');
+      let selectedIdx = dataState.filteredItems.findIndex(x => x.id === uiState.selectedId);
+      if (selectedIdx < 0) selectedIdx = 0;
+      const it = dataState.filteredItems[selectedIdx];
+      if (!it) return;
+
+      const rateTxt = it.rateRaw || '실적 미기입';
+      const hasValidTime = it.time && it.time !== '-';
+      const pdNames = splitStaffNames(it.pd);
+      const shNames = splitStaffNames(it.sh);
+
+      const pdBadges = pdNames.length
+        ? pdNames.map(n =>
+            `<button type="button" data-staff-jump="1" data-staff-type="pd" data-staff-name="${escapeHtml(n)}"
+               title="클릭 시 ${escapeHtml(n)} PD의 전체 방송 추이 및 기록 보기"
+               class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-950 text-slate-800 dark:text-slate-100 hover:text-indigo-700 dark:hover:text-indigo-300 font-bold transition">
+               🎬 ${escapeHtml(n)}
+             </button>`
+          ).join(' ')
+        : '<b class="text-slate-800 dark:text-slate-100">-</b>';
+
+      const shBadges = shNames.length
+        ? shNames.map(n =>
+            `<button type="button" data-staff-jump="1" data-staff-type="sh" data-staff-name="${escapeHtml(n)}"
+               title="클릭 시 ${escapeHtml(n)} 쇼호스트의 전체 방송 추이 및 기록 보기"
+               class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-950 text-slate-800 dark:text-slate-100 hover:text-indigo-700 dark:hover:text-indigo-300 font-bold transition">
+               🎤 ${escapeHtml(n)}
+             </button>`
+          ).join(' ')
+        : '<b class="text-slate-800 dark:text-slate-100">-</b>';
+
+      inspectorEl.innerHTML = `
+        <div class="flex items-start justify-between gap-3 pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <div class="flex items-center gap-2 mb-2">
+              <span class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold ${getChannelBadgeClass(it.channel)}">${escapeHtml(it.channel)}</span>
+              <span class="text-sm font-bold text-slate-500 dark:text-slate-400">${escapeHtml(it.date)} (${escapeHtml(it.dow)}) · ${escapeHtml(it.time)}</span>
+              <span class="text-xs text-slate-400">출처: ${escapeHtml(it.sourceTab || '-')}</span>
+            </div>
+            <h2 class="text-xl font-extrabold leading-snug break-keep">${escapeHtml(it.product)}</h2>
+            <div class="mt-2.5 flex flex-wrap items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+              <span class="inline-flex items-center gap-1.5">담당 PD: ${pdBadges}</span>
+              <span class="inline-flex items-center gap-1.5">쇼호스트: ${shBadges}</span>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="px-3.5 py-1.5 rounded-xl text-base font-black ${getRateBadgeClass(it.rateNum)}">${escapeHtml(rateTxt)}</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 mb-4">
+          <button type="button" onclick="searchSimilarByIdx(${selectedIdx}, false)"
+            class="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-100">
+            🔍 동일 상품 전체 추이
+          </button>
+          ${hasValidTime ? `
+          <button type="button" onclick="searchSimilarByIdx(${selectedIdx}, true)"
+            class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100">
+            ⏰ 동일 상품 ${escapeHtml(it.time)} 편성 추이
+          </button>` : ''}
+          <button type="button" onclick="copyRecordByIdx(${selectedIdx})"
+            class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-200">
+            📋 이 방송 리뷰 복사
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          ${buildReviewSectionsHtml(it)}
+        </div>
+      `;
+    }
+
+    function handleCardClickByIdx(idx) {
+      const it = dataState.filteredItems[idx];
+      if (!it) return;
+      uiState.selectedId = it.id;
+      if (window.innerWidth < 1024) {
+        if (uiState.mobileOpenIds.has(it.id)) uiState.mobileOpenIds.delete(it.id);
+        else uiState.mobileOpenIds.add(it.id);
+      }
+      renderListAndInspector();
+    }
+
+    function focusBroadcastItem(id) {
+      const idx = dataState.filteredItems.findIndex(x => x.id === id);
+      if (idx < 0) return;
+      if (idx >= uiState.visibleLimit) uiState.visibleLimit = idx + 20;
+      uiState.selectedId = id;
+      uiState.mobileOpenIds.add(id);
+      renderListAndInspector();
+
+      setTimeout(() => {
+        const cards = document.querySelectorAll('[data-card-id]');
+        for (const c of cards) {
+          if (c.getAttribute('data-card-id') === id) {
+            c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            break;
+          }
+        }
+      }, 50);
+    }
+
+    function loadMoreItems() {
+      uiState.visibleLimit += PAGE_SIZE;
+      renderListAndInspector();
+    }
+
+    function toggleMobileExpandAll() {
+      uiState.mobileAllExpanded = !uiState.mobileAllExpanded;
+      document.getElementById('mobileExpandBtn').textContent = uiState.mobileAllExpanded ? '전체 접기' : '전체 펼치기';
+      renderListAndInspector();
+    }
+
+    function searchSimilarByIdx(idx, lockSameTime = false) {
+      const it = dataState.filteredItems[idx];
+      if (!it) return;
+      const cleaned = String(it.product || '')
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const coreKeyword = cleaned.split(' ').slice(0, 2).join(' ') || it.product;
+
+      const qEl = document.getElementById('qInput');
+      qEl.value = coreKeyword;
+      document.getElementById('clearBtn').style.display = 'flex';
+
+      uiState.chartVisible = true;
+      uiState.chartFullRange = false;
+      uiState.slotGroupMode = 'exact';
+      uiState.lastInlineKey = '';
+      uiState.selectedTimeSlot = (lockSameTime && it.time && it.time !== '-') ? it.time : 'ALL';
+      uiState.visibleLimit = PAGE_SIZE;
+
+      applyFilters();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function copyRecordByIdx(idx) {
+      const it = dataState.filteredItems[idx];
+      if (!it) return;
+      const text = [
+        `[${it.date}(${it.dow}) ${it.time} | ${it.channel}] ${it.product}`,
+        `- 달성률: ${it.rateRaw || '미기입'} (PD ${it.pd || '-'} / SH ${it.sh || '-'})`,
+        it.hbh ? `\n[HBH]\n${it.hbh}` : '',
+        it.prevReview ? `\n[직전리뷰]\n${it.prevReview}` : '',
+        it.plan ? `\n[실행계획]\n${it.plan}` : '',
+        it.postReview ? `\n[방송후리뷰]\n${it.postReview}` : '',
+      ].filter(Boolean).join('\n');
+      copyTextHelper(text, () => alert('해당 방송 리뷰가 클립보드에 복사되었습니다.'));
+    }
+
+    /* ─────────────────────── AI 분석용 HBH 스튜디오 ─────────────────────── */
+
+    function openHbhModal() {
+      const modal = document.getElementById('hbhModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const fromEl = document.getElementById('expDateFrom');
+      const toEl = document.getElementById('expDateTo');
+      const filterDate = document.getElementById('filterDateFrom').value;
+      const initDate = filterDate || fromEl.value || dataState.defaultDate;
+
+      fromEl.value = initDate;
+      if (!exportState.rangeMode || !toEl.value) toEl.value = initDate;
+
+      renderQuickDatesBar();
+      updateExportChannelButtons();
+      updatePresetButtons();
+      refreshExportStudio();
+    }
+
+    function closeHbhModal() {
+      const modal = document.getElementById('hbhModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderQuickDatesBar() {
+      const bar = document.getElementById('quickDatesBar');
+      const curFrom = document.getElementById('expDateFrom').value;
+      bar.innerHTML = dataState.recentDates.map((d, idx) => {
+        const active = !exportState.rangeMode && d.date === curFrom;
+        const cls = active
+          ? 'bg-blue-600 text-white border-blue-600'
+          : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+        return `<button type="button" onclick="selectQuickDateByIdx(${idx})"
+          class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${cls}">
+          ${escapeHtml(d.date.slice(5).replace('-', '.'))}(${escapeHtml(d.dow)}) · HBH ${d.hbhCount}건
+        </button>`;
+      }).join('');
+    }
+
+    function selectQuickDateByIdx(idx) {
+      const d = dataState.recentDates[idx];
+      if (!d) return;
+      if (exportState.rangeMode) toggleExportRangeMode();
+      document.getElementById('expDateFrom').value = d.date;
+      document.getElementById('expDateTo').value = d.date;
+      renderQuickDatesBar();
+      refreshExportStudio();
+    }
+
+    function toggleExportRangeMode() {
+      exportState.rangeMode = !exportState.rangeMode;
+      const toEl = document.getElementById('expDateTo');
+      const tilde = document.getElementById('expRangeTilde');
+      const fromVal = document.getElementById('expDateFrom').value;
+
+      toEl.classList.toggle('hidden', !exportState.rangeMode);
+      tilde.classList.toggle('hidden', !exportState.rangeMode);
+      document.getElementById('rangeModeBtn').textContent = exportState.rangeMode ? '하루만 선택' : '기간(여러 날) 선택';
+      document.getElementById('expDateLabel').textContent = exportState.rangeMode ? '대상 기간' : '대상 방송일';
+
+      if (!exportState.rangeMode || !toEl.value || toEl.value < fromVal) {
+        toEl.value = fromVal;
+      }
+      renderQuickDatesBar();
+      refreshExportStudio();
+    }
+
+    function onExportDateChange() {
+      const fromEl = document.getElementById('expDateFrom');
+      const toEl = document.getElementById('expDateTo');
+      if (!exportState.rangeMode || toEl.value < fromEl.value) {
+        toEl.value = fromEl.value;
+      }
+      renderQuickDatesBar();
+      refreshExportStudio();
+    }
+
+    function setExportChannel(ch) {
+      exportState.channel = ch;
+      updateExportChannelButtons();
+      refreshExportStudio();
+    }
+
+    function updateExportChannelButtons() {
+      document.querySelectorAll('.ech-btn').forEach(btn => {
+        const on = btn.getAttribute('data-ech') === exportState.channel;
+        btn.className = `ech-btn h-10 rounded-xl text-xs font-bold border transition ${
+          on ? 'bg-blue-50 dark:bg-blue-950/70 border-blue-500 text-blue-600 dark:text-blue-300'
+             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+        }`;
+      });
+    }
+
+    function setPromptPreset(preset) {
+      exportState.preset = preset;
+      if (preset === 'creative') {
+        document.getElementById('optIncReviews').checked = true;
+      }
+      updatePresetButtons();
+      refreshExportStudio();
+    }
+
+    function updatePresetButtons() {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const on = btn.getAttribute('data-preset') === exportState.preset;
+        btn.className = `preset-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition ${
+          on ? 'bg-blue-50 dark:bg-blue-950/70 border-blue-500 text-blue-600 dark:text-blue-300'
+             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+        }`;
+      });
+    }
+
+    function refreshExportStudio() {
+      const dateFrom = document.getElementById('expDateFrom').value;
+      const dateTo = exportState.rangeMode ? document.getElementById('expDateTo').value : dateFrom;
+      const onlyHbh = document.getElementById('optOnlyHbh').checked;
+      const incReviews = document.getElementById('optIncReviews').checked;
+      const ch = exportState.channel;
+
+      const dayItems = dataState.allItems
+        .filter(it => it.date >= dateFrom && it.date <= dateTo && (ch === 'ALL' || it.channel === ch))
+        .sort((a, b) => {
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          if (a.sortMin !== b.sortMin) return a.sortMin - b.sortMin;
+          return a.channel.localeCompare(b.channel);
+        });
+
+      renderTimelineHeatmap(dayItems);
+
+      const hbhTotal = dayItems.filter(it => Boolean(it.hbh && String(it.hbh).trim())).length;
+      const targets = onlyHbh ? dayItems.filter(it => Boolean(it.hbh && String(it.hbh).trim())) : dayItems;
+      exportState.targetItems = targets;
+
+      const summaryEl = document.getElementById('exportSummaryBar');
+      const previewEl = document.getElementById('exportPreviewArea');
+
+      if (!targets.length) {
+        summaryEl.textContent = dayItems.length
+          ? `전체 편성 ${dayItems.length}건 중 HBH 기입 건이 없습니다. 'HBH 기입된 방송만 추출' 체크를 해제해 보세요.`
+          : '선택한 기간·채널에 등록된 방송 데이터가 없습니다.';
+        previewEl.value = '';
+        exportState.txtOutput = '';
+        setExportActionState(true);
+        return;
+      }
+
+      let sum = 0, cnt = 0, max = null;
+      targets.forEach(it => {
+        if (it.rateNum !== null) {
+          sum += it.rateNum;
+          cnt++;
+          if (max === null || it.rateNum > max) max = it.rateNum;
+        }
+      });
+      const avgStr = cnt ? (Math.round((sum / cnt) * 10) / 10 + '%') : '미집계';
+      const maxStr = max !== null ? (max + '%') : '미집계';
+
+      summaryEl.textContent = `추출 대상 ${targets.length}건 (전체 편성 ${dayItems.length}건 · HBH 보유 ${hbhTotal}건) · 평균 달성률 ${avgStr}`;
+
+      const txt = buildStudioTxt(targets, { dateFrom, dateTo, incReviews, avgStr, maxStr });
+      exportState.txtOutput = txt;
+      previewEl.value = txt;
+      setExportActionState(false);
+    }
+
+    function renderTimelineHeatmap(items) {
+      const grid = document.getElementById('heatmapGrid');
+      const cap = document.getElementById('heatmapCaption');
+
+      if (!items.length) {
+        grid.innerHTML = '<div class="col-span-full py-3 text-center text-xs text-slate-400">표시할 편성 타임라인이 없습니다.</div>';
+        cap.textContent = '';
+        return;
+      }
+
+      const displaySlice = items.slice(0, 36);
+      grid.innerHTML = displaySlice.map((it, i) => {
+        let tileCls = 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200';
+        if (it.rateNum !== null) {
+          if (it.rateNum >= 100) tileCls = 'bg-rose-500 text-white';
+          else if (it.rateNum >= 80) tileCls = 'bg-emerald-500 text-white';
+          else tileCls = 'bg-blue-500 text-white';
+        }
+        return `<button type="button" data-hm-idx="${i}"
+          class="hm-tile p-1.5 rounded-lg text-left transition hover:opacity-90 ${tileCls}">
+          <div class="text-[10px] font-extrabold leading-none opacity-90">${escapeHtml(it.time)} · ${escapeHtml(it.channel)}</div>
+          <div class="text-[11px] font-black mt-1 truncate">${escapeHtml(it.rateRaw || '-')}</div>
+        </button>`;
+      }).join('');
+
+      grid.querySelectorAll('.hm-tile').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = displaySlice[Number(btn.getAttribute('data-hm-idx'))];
+          if (item) {
+            cap.textContent = `[${item.date} ${item.time} | ${item.channel}] ${item.product} — 달성률 ${item.rateRaw || '미기입'} (PD ${item.pd || '-'})`;
+          }
+        });
+      });
+
+      cap.textContent = items.length > 36
+        ? `상위 36개 슬롯 표시 중 (총 ${items.length}건) · 타일을 탭하면 상세 정보가 표시됩니다.`
+        : '타일을 탭하면 해당 시간대 상품명과 실적을 바로 확인할 수 있습니다.';
+    }
+
+    function getPromptHeaderLines(preset, dateLabel) {
+      if (preset === 'raw') return [];
+      if (preset === 'strategy') {
+        return [
+          '[AI 분석 요청 가이드 - 재편성 및 HBH 조건 비교 전략]',
+          `아래는 NS홈쇼핑 ${dateLabel} 방송 편성 및 HBH(직전 실적·프로모션·가격·구성 조건) 데이터입니다.`,
+          '1. 100% 이상 고달성 방송과 80% 미만 부진 방송의 HBH 조건 변화(가격 인하, 사은품, 무이자, 편성 시간대 이동 등)를 대조해 핵심 승패 요인을 도출해 주세요.',
+          '2. 부진했던 상품들을 차기 재편성할 때 수정해야 할 구체적인 조건·시간대 변경 제안을 우선순위별로 정리해 주세요.',
+          ''
+        ];
+      }
+      if (preset === 'creative') {
+        return [
+          '[AI 분석 요청 가이드 - 방송 소구점 · 연출 · 심의 인사이트]',
+          `아래는 NS홈쇼핑 ${dateLabel} 방송의 HBH 실적 및 PD·쇼호스트 리뷰 데이터입니다.`,
+          '1. 고효율 방송에서 실제 콜 반응을 이끌어낸 핵심 소구점, 시연·연출 포인트, 쇼호스트 스토리텔링 패턴을 추출해 주세요.',
+          '2. 방송 후 리뷰에 언급된 심의 주의사항이나 고객 VOC 이슈를 요약하고 향후 제작 시 체크리스트를 제안해 주세요.',
+          ''
+        ];
+      }
+      return [
+        '[AI 분석 요청 가이드 - 일간 PGM 종합 브리핑]',
+        `아래는 NS홈쇼핑 ${dateLabel} 방송 편성 및 HBH 아카이브 데이터입니다.`,
+        '1. 오전·오후·프라임·심야 시간대별 및 채널(TV/TC)별 전반적인 실적 흐름과 핵심 특징을 브리핑해 주세요.',
+        '2. 금일 베스트 달성 방송 TOP 3의 성공 요인과 주요 부진 방송의 원인을 HBH 기반으로 요약해 주세요.',
+        '3. 내일·차주 편성 및 방송 운영에 바로 참고할 실무 시사점 3가지를 제시해 주세요.',
+        ''
+      ];
+    }
+
+    function buildStudioTxt(items, opts) {
+      const dateLabel = opts.dateFrom === opts.dateTo
+        ? `${opts.dateFrom} (${items[0] ? items[0].dow : ''})`
+        : `${opts.dateFrom} ~ ${opts.dateTo}`;
+      const chLabel = exportState.channel === 'ALL' ? '전체 (TV + TC)' : exportState.channel;
+
+      const lines = [
+        ...getPromptHeaderLines(exportState.preset, dateLabel),
+        '# NS홈쇼핑 PGM 일일점검 HBH 데이터',
+        `- 기준 일자: ${dateLabel}`,
+        `- 대상 채널: ${chLabel}`,
+        `- 추출 건수: ${items.length}건 (평균 달성률: ${opts.avgStr} / 최고 달성률: ${opts.maxStr})`,
+        '============================================================',
+        ''
+      ];
+
+      items.forEach((it, idx) => {
+        const seq = String(idx + 1).padStart(2, '0');
+        lines.push(`### [${seq}] ${it.date}(${it.dow}) ${it.time} | ${it.channel} | ${it.product}`);
+        lines.push(`- 주문달성률: ${it.rateRaw || '미기입'}`);
+        lines.push(`- 담당: PD ${it.pd || '-'} / SH ${it.sh || '-'}`);
+        lines.push('- HBH (직전실적·조건):');
+        lines.push(it.hbh ? it.hbh : '(미기입)');
+
+        if (opts.incReviews) {
+          if (it.prevReview) lines.push('- 직전리뷰·개선사항:\n' + it.prevReview);
+          if (it.plan) lines.push('- 실행계획·소구점:\n' + it.plan);
+          if (it.postReview) lines.push('- 방송후리뷰·심의:\n' + it.postReview);
+        }
+        lines.push('', '------------------------------------------------------------', '');
+      });
+
+      return lines.join('\n').trim();
+    }
+
+    function sanitizeCsvCell(val) {
+      let s = String(val === null || val === undefined ? '' : val);
+      if (/^[\s]*[=+\-@]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+
+    function downloadExportTxt() {
+      if (!exportState.txtOutput) return;
+      triggerFileDownload(exportState.txtOutput, getExportBaseName() + '.txt', 'text/plain;charset=utf-8');
+    }
+
+    function downloadExportCsv() {
+      if (!exportState.targetItems.length) return;
+      const inc = document.getElementById('optIncReviews').checked;
+      const headers = ['방송일자', '요일', '채널', '시간', '상품명', '주문달성률', '담당PD', '쇼호스트', '직전실적_HBH'];
+      if (inc) headers.push('직전리뷰_개선사항', '실행계획_소구점_전략', '방송후리뷰_심의');
+
+      const rows = [headers.map(sanitizeCsvCell).join(',')];
+      exportState.targetItems.forEach(it => {
+        const r = [it.date, it.dow, it.channel, it.time, it.product, it.rateRaw || '', it.pd || '', it.sh || '', it.hbh || ''];
+        if (inc) r.push(it.prevReview || '', it.plan || '', it.postReview || '');
+        rows.push(r.map(sanitizeCsvCell).join(','));
+      });
+
+      triggerFileDownload('\uFEFF' + rows.join('\r\n'), getExportBaseName() + '.csv', 'text/csv;charset=utf-8');
+    }
+
+    function getExportBaseName() {
+      const df = document.getElementById('expDateFrom').value;
+      const dt = exportState.rangeMode ? document.getElementById('expDateTo').value : df;
+      return `PGM_HBH_${df === dt ? df : df + '_' + dt}_${exportState.channel}`;
+    }
+
+    function triggerFileDownload(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 250);
+    }
+
+    function copyExportClipboard() {
+      if (!exportState.txtOutput) return;
+      const btn = document.getElementById('btnCopyClip');
+      copyTextHelper(exportState.txtOutput, () => {
+        btn.textContent = '✅ 복사 완료!';
+        setTimeout(() => { btn.textContent = '📋 클립보드 복사'; }, 1800);
+      });
+    }
+
+    function copyTextHelper(text, onDone) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onDone).catch(() => fallbackCopy(text, onDone));
+      } else {
+        fallbackCopy(text, onDone);
+      }
+    }
+
+    function fallbackCopy(text, onDone) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); onDone(); } catch (e) { alert('복사 실패'); }
+      document.body.removeChild(ta);
+    }
+
+    function setExportActionState(disabled) {
+      document.getElementById('btnTxtDown').disabled = disabled;
+      document.getElementById('btnCsvDown').disabled = disabled;
+      document.getElementById('btnCopyClip').disabled = disabled;
+    }
+
+    function escapeHtml(s) {
+      return String(s === null || s === undefined ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
